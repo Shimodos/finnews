@@ -522,6 +522,48 @@ def test_cards(tmp_path):
     # группы подписаны: что постом, что историей; под картинкой — номер файла
     assert "Пост-карусель" in listing and "Истории" in listing and "Carousel post" in listing
     assert "<figcaption>01 · cover</figcaption>" in listing
+
+    # посты для Telegram берут те же данные и те же картинки
+    import httpx
+
+    from finnews import posts, telegram
+
+    collected = cards.collect(cfg, conn)
+    photo, text, button = posts.build(collected, "ru", "main", out / "cards")
+    assert photo.name == "ru-01-cover.png" and text.startswith("<b>Заголовок дня</b>")
+    assert len(text) <= posts.CAPTION and button == ("Читать на сайте", "https://example.com/")
+    photo, text, _ = posts.build(collected, "ru", "markets", out / "cards")
+    # карточка рынков, а не история с тем же окончанием в имени
+    assert photo.name == "ru-03-markets.png" and "S&amp;P 500: " in text
+    assert posts.build(collected, "ru", "main", tmp_path / "nowhere") is None
+
+    # расписание: утром главное, вечером рынки; дважды за день и в выходные о рынках — нет
+    from datetime import datetime, timezone
+
+    monday = datetime(2026, 11, 30, 5, 10, tzinfo=timezone.utc)
+    assert posts.due(monday, {}) == ["main"]
+    assert posts.due(monday, {"main": "2026-11-30"}) == []
+    assert posts.due(monday.replace(hour=14), {}) == []
+    assert posts.due(monday.replace(hour=21, minute=40), {"main": "2026-11-30"}) == ["markets"]
+    assert posts.due(monday.replace(day=28, hour=21), {}) == []  # суббота
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200 if len(seen) == 1 else 400, json={"ok": False, "description": "chat not found"})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http:
+        telegram.send_photo("TOKEN", "@chan", photo, text, button=button, client=http)
+        body = seen[0].content.decode("utf-8", "replace")
+        assert seen[0].url.path.endswith("/botTOKEN/sendPhoto") and "@chan" in body
+        assert "inline_keyboard" in body and 'filename="ru-03-markets.png"' in body
+        # отказ Telegram виден по описанию; адрес с токеном в ошибку не попадает
+        try:
+            telegram.send_photo("TOKEN", "@chan", photo, text, client=http)
+            raise AssertionError("ошибка не поднята")
+        except RuntimeError as error:
+            assert "chat not found" in str(error) and "TOKEN" not in str(error)
     assert listing.index("Истории") < listing.index("story-main.png") and ("Отдельный пост" in listing) == bool(leaders)
 
     # новость, заголовок которой остался без перевода, на карточку не идёт

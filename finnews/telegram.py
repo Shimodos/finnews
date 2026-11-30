@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import httpx
 
 API = "https://api.telegram.org/bot{token}/{method}"
@@ -28,6 +31,33 @@ def send(token: str, chat_id: str, text: str) -> None:
                 json={"chat_id": chat_id, "text": part, "disable_web_page_preview": True},
             )
             resp.raise_for_status()
+
+
+def send_photo(
+    token: str, chat_id: str, photo: Path, caption: str, *,
+    button: tuple[str, str] | None = None, client: httpx.Client | None = None,
+) -> None:
+    """Картинка с подписью (HTML, до 1024 знаков) и, если задана, кнопкой-ссылкой (текст, адрес)."""
+    data = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"}
+    if button:
+        data["reply_markup"] = json.dumps({"inline_keyboard": [[{"text": button[0], "url": button[1]}]]})
+    own = client is None
+    client = client or httpx.Client(timeout=60)
+    try:
+        with open(photo, "rb") as file:
+            resp = client.post(
+                API.format(token=token, method="sendPhoto"), data=data, files={"photo": (Path(photo).name, file)},
+            )
+    finally:
+        if own:
+            client.close()
+    if resp.status_code != 200:
+        # Сообщение об ошибке от httpx содержит адрес запроса с токеном — в журнал его не пускаем.
+        try:
+            reason = resp.json().get("description", "")
+        except ValueError:
+            reason = ""
+        raise RuntimeError(f"Telegram не принял пост ({resp.status_code}): {reason}")
 
 
 def find_chat_ids(token: str) -> list[tuple[str, str]]:

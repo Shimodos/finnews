@@ -5,8 +5,11 @@ import os
 import sys
 
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
-from . import cards, db, earnings, edgar, fuel, hours, macro, market, site, telegram
+import httpx
+
+from . import cards, db, earnings, edgar, fuel, hours, macro, market, posts, site, telegram
 from .collect import collect
 from .config import load_config, yahoo_ticker_feed
 from .llm import build_brief, build_digest, build_weekly, explain_movers, group_events, score_articles
@@ -55,6 +58,48 @@ def cmd_cards(cfg, conn, args) -> None:
     total, images = cards.build(cfg, conn, hours=args.hours, out_dir=args.out)
     note = "" if images == total else " (браузер не найден или не справился — остальные только в HTML)"
     print(f"Карточек для соцсетей: {total}, картинок: {images}{note}")
+
+
+def cmd_post(cfg, conn, args) -> None:
+    """Пост в Telegram из готовых карточек: в канал или, для проверки, в чат из --to."""
+    chat = args.to or cfg.telegram_chat_id
+    live = bool(cfg.telegram_token and chat) and not args.dry_run
+    now = datetime.now(timezone.utc)
+    kinds = [args.kind]
+    if args.kind == "due":
+        # Что пора отправить по расписанию; отметки об отправленном лежат в базе.
+        kinds = posts.due(now, {kind: db.get(conn, f"post:{kind}")[0] for kind in posts.KINDS})
+        if not kinds:
+            print("Постов по расписанию сейчас нет.")
+            return
+    if not live and not args.dry_run:
+        print("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID не заданы — вывожу в консоль.\n", file=sys.stderr)
+    data = cards.collect(cfg, conn, hours=args.hours)
+    failed = False
+    for kind in kinds:
+        post = posts.build(data, args.lang, kind, Path(args.out) / "cards")
+        if not post:
+            print(f"Пост «{kind}» не собран: нет данных за сутки или картинки (сначала команда cards).")
+            continue
+        photo, caption, button = post
+        if not live:
+            print(f"Картинка: {photo}\nКнопка: {button[0]} -> {button[1]}\n\n{caption}\n")
+            continue
+        try:
+            telegram.send_photo(cfg.telegram_token, chat, photo, caption, button=button)
+        except (RuntimeError, OSError, httpx.HTTPError) as error:
+            # У ошибок httpx в тексте адрес запроса с токеном — печатаем только её вид.
+            reason = error if isinstance(error, RuntimeError) else type(error).__name__
+            print(f"Пост «{kind}» не отправлен: {reason}", file=sys.stderr)
+            failed = True
+            continue
+        print(f"Пост «{kind}» отправлен: {chat}")
+        if not args.to:
+            # Отметка только для канала: пробная отправка себе повторной публикации не мешает.
+            db.put(conn, f"post:{kind}", now.date().isoformat())
+            conn.commit()
+    if failed:
+        sys.exit(1)
 
 
 def cmd_events(cfg, conn, args) -> None:
@@ -214,6 +259,17 @@ def main() -> None:
         p.add_argument("--out", default="site", help="папка для index.html")
         p.set_defaults(func=func)
     sub.add_parser("chat-id", help="показать chat_id для Telegram").set_defaults(func=cmd_chat_id)
+    p = sub.add_parser("post", help="отправить пост в Telegram из готовых карточек")
+    p.add_argument(
+        "kind", choices=(*posts.KINDS, "due"),
+        help="main — главное за день, markets — рынки за день, due — то, что пора по расписанию и ещё не вышло",
+    )
+    p.add_argument("--to", default="", help="куда отправить вместо канала, например свой chat_id для проверки")
+    p.add_argument("--lang", choices=site.LANGS, default="ru", help="язык поста")
+    p.add_argument("--hours", type=int, default=24, help="за сколько часов брать данные")
+    p.add_argument("--out", default="site", help="папка сайта, в которой лежат карточки")
+    p.add_argument("--dry-run", action="store_true", help="вывести в консоль, не отправлять")
+    p.set_defaults(func=cmd_post)
 
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
