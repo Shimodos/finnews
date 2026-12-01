@@ -480,7 +480,7 @@ def build_brief(
     if economy:
         quotes += f"Экономика (официальная статистика):\n{economy}\n\n"
     # Термины прошлых дней — чтобы «термин дня» не повторялся и словарик пополнялся новым.
-    # Сегодняшний в список не входит: при пересборке обзора в тот же день он может остаться.
+    # Сегодняшний в список не входит: при пересборке обзора в тот же день он остаётся (см. ниже).
     explained = []
     previous = ""  # обзор последнего прошлого дня: читатель его уже видел
     for brief in db.all_briefs(conn):
@@ -512,7 +512,19 @@ def build_brief(
     )
     if response.stop_reason != "end_turn" or response.parsed_output is None:
         raise RuntimeError(f"Обзор дня не сгенерирован: stop_reason={response.stop_reason}")
-    db.save_brief(conn, now.date().isoformat(), response.parsed_output.model_dump_json())
+    day = now.date().isoformat()
+    data = response.parsed_output.model_dump()
+    # Термин дня — один на день. Обзор за день пересобирается несколько раз, и модель каждый раз
+    # предлагает новый термин; без этого прежний затирался бы и пропадал из словарика.
+    try:
+        kept = json.loads(next((b["data"] for b in db.all_briefs(conn) if b["day"] == day), "") or "{}")
+    except json.JSONDecodeError:
+        kept = {}
+    for lang, text in data.items():
+        old = kept.get(lang) if isinstance(kept, dict) else None
+        if isinstance(text, dict) and isinstance(old, dict) and str(old.get("term") or "").strip():
+            text["term"], text["term_explained"] = old["term"], old.get("term_explained", "")
+    db.save_brief(conn, day, json.dumps(data, ensure_ascii=False))
     conn.commit()
     return True
 

@@ -138,6 +138,35 @@ def test_untranslated_title(tmp_path):
     assert titles["Apple beats earnings"]["ru"]["title"] == "Заголовок по-русски"
 
 
+def test_term_kept_within_day(tmp_path):
+    """Обзор за день пересобирается, а термин дня остаётся тем, что выбран первым."""
+    from datetime import datetime
+
+    cfg = Config(db_path=str(tmp_path / "t.db"))
+    conn = db.connect(cfg.db_path)
+    db.insert_article(
+        conn, url="https://example.com/a", title="Apple beats earnings", title_key="apple beats earnings",
+        summary="Original summary", source="Test", published=db.now_iso(),
+    )
+    client = FakeClient()
+    assert score_articles(cfg, conn, client=client) == 1
+    assert build_brief(cfg, conn, client=client)
+    day = datetime.now().astimezone().date().isoformat()
+    first = json.loads(db.all_briefs(conn)[0]["data"])
+    for lang in first:
+        first[lang]["term"], first[lang]["term_explained"] = f"Первый {lang}", "Объяснение первого"
+        first[lang]["overview"] = "Старый обзор"
+    db.save_brief(conn, day, json.dumps(first, ensure_ascii=False))
+    conn.commit()
+
+    assert build_brief(cfg, conn, client=client)
+    briefs = db.all_briefs(conn)
+    again = json.loads(briefs[0]["data"])
+    assert len(briefs) == 1 and again["ru"]["term"] == "Первый ru" and again["en"]["term"] == "Первый en"
+    assert again["uk"]["term_explained"] == "Объяснение первого"
+    assert again["ru"]["overview"] != "Старый обзор"  # сам обзор при этом обновился
+
+
 def test_site(tmp_path):
     from finnews import site
 
