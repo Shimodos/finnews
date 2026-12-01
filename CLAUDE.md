@@ -20,7 +20,7 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
 - Всё для сайта: `uv run finnews update` — collect, prices, macro, fuel, filings, score, events, movers, brief, weekly, site, cards
 - Отдельные шаги: `collect`, `prices`, `macro`, `fuel`, `filings`, `score`, `events`, `movers`, `brief`, `weekly`, `site`, `cards`
 - Только пересобрать страницы из базы, без сети и без трат: `uv run finnews site`
-- Посты в канал Telegram: `uv run finnews post main --dry-run` (ещё `markets`, `due`); `--to <chat_id>` —
+- Посты в канал Telegram: `uv run finnews post main --dry-run` (ещё `term`, `markets`, `due`); `--to <chat_id>` —
   отправить себе, а не в канал. Без `--dry-run` и `--to` пост уходит в настоящий канал.
 - Старый дайджест в Telegram: `uv run finnews run --dry-run`, `digest`, `chat-id`. Без `--dry-run`
   `run` и `digest` шлют текст в тот же `TELEGRAM_CHAT_ID`, то есть в канал.

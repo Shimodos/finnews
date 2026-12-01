@@ -262,7 +262,8 @@ def main() -> None:
     p = sub.add_parser("post", help="отправить пост в Telegram из готовых карточек")
     p.add_argument(
         "kind", choices=(*posts.KINDS, "due"),
-        help="main — главное за день, markets — рынки за день, due — то, что пора по расписанию и ещё не вышло",
+        help="main — главное за день, term — термин дня, markets — рынки за день, "
+             "due — то, что пора по расписанию и ещё не вышло",
     )
     p.add_argument("--to", default="", help="куда отправить вместо канала, например свой chat_id для проверки")
     p.add_argument("--lang", choices=site.LANGS, default="ru", help="язык поста")

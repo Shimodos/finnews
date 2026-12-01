@@ -536,6 +536,8 @@ def test_cards(tmp_path):
     # карточка рынков, а не история с тем же окончанием в имени
     assert photo.name == "ru-03-markets.png" and "S&amp;P 500: " in text
     assert posts.build(collected, "ru", "main", tmp_path / "nowhere") is None
+    term_photo, term_text, _ = posts.build(collected, "ru", "term", out / "cards")
+    assert term_photo.name == "ru-04-term.png" and term_text.startswith("<b>") and len(term_text) <= posts.CAPTION
 
     # расписание: утром главное, вечером рынки; дважды за день и в выходные о рынках — нет
     from datetime import datetime, timezone
@@ -543,7 +545,8 @@ def test_cards(tmp_path):
     monday = datetime(2026, 11, 30, 5, 10, tzinfo=timezone.utc)
     assert posts.due(monday, {}) == ["main"]
     assert posts.due(monday, {"main": "2026-11-30"}) == []
-    assert posts.due(monday.replace(hour=14), {}) == []
+    assert posts.due(monday.replace(hour=14), {}) == ["term"]
+    assert posts.due(monday.replace(hour=17), {}) == []
     assert posts.due(monday.replace(hour=21, minute=40), {"main": "2026-11-30"}) == ["markets"]
     assert posts.due(monday.replace(day=28, hour=21), {}) == []  # суббота
 

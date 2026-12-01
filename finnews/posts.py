@@ -12,12 +12,13 @@ from .cards import NAMES, POST_ROWS, TEXT, _clip, _first, _headline, _pct, _topi
 from .site import LANGS, UI
 
 CAPTION = 1024  # предел подписи к картинке в Telegram
-KINDS = ("main", "markets")
+KINDS = ("main", "term", "markets")
 BUTTON = ("Читать на сайте", "Читати на сайті", "Read on the site")
-CARD = {"main": "cover", "markets": "markets"}  # какая карточка идёт к какому посту
-# Когда пост выходит, часы UTC: главное — с утренней сборкой, рынки — со сборкой после закрытия
-# биржи США. Окно шире одной сборки: запуск по расписанию на GitHub может опоздать.
-HOURS = {"main": range(5, 12), "markets": range(21, 24)}
+CARD = {"main": "cover", "term": "term", "markets": "markets"}  # какая карточка идёт к какому посту
+# Когда пост выходит, часы UTC: главное — с утренней сборкой, термин — с дневной, рынки — со
+# сборкой после закрытия биржи США. Окно шире одной сборки: запуск по расписанию на GitHub
+# может опоздать.
+HOURS = {"main": range(5, 12), "term": range(12, 16), "markets": range(21, 24)}
 
 
 def due(now: datetime, sent: dict[str, str]) -> list[str]:
@@ -57,6 +58,17 @@ def main_caption(data: dict, lang: str) -> str:
         points.pop()  # не помещается — убираем события с конца
 
 
+def term_caption(data: dict, lang: str) -> str:
+    """Термин дня из обзора и его объяснение. Пусто — термина нет."""
+    i = LANGS.index(lang)
+    brief = data["brief"].get(lang) or {}
+    term = str(brief.get("term") or "").strip()
+    if not term:
+        return ""
+    explained = _clip(brief.get("term_explained", ""), 800)
+    return "\n\n".join(filter(None, (f"<b>{escape(UI['term'][i])}: {escape(term)}</b>", escape(explained))))
+
+
 def markets_caption(data: dict, lang: str) -> str:
     """Те же строки, что на карточке «Рынки за день». Пусто — котировок нет."""
     i = LANGS.index(lang)
@@ -74,7 +86,7 @@ def markets_caption(data: dict, lang: str) -> str:
 
 def build(data: dict, lang: str, kind: str, cards_dir) -> tuple[Path, str, tuple[str, str]] | None:
     """Пост целиком: (картинка, подпись, кнопка). None — нет данных или картинки."""
-    caption = main_caption(data, lang) if kind == "main" else markets_caption(data, lang)
+    caption = {"main": main_caption, "term": term_caption, "markets": markets_caption}[kind](data, lang)
     photo = card_file(cards_dir, lang, CARD[kind])
     if not caption or not photo:
         return None
