@@ -246,8 +246,12 @@ def test_site_translated(tmp_path):
     db.save_brief(conn, "2026-01-06", term("Кредитный дефолтный своп (CDS)", "свежее объяснение"))
     db.save_brief(conn, "2026-01-07", term("Дивиденд", "доля прибыли"))
     glossary = site.render_glossary(conn)
-    assert glossary.count('class="entry"') == 3  # ETF, CDS один раз, дивиденд
+    from finnews import terms
+
+    # ETF, CDS один раз, дивиденд — и термины, возвращённые вручную
+    assert glossary.count('class="entry"') == 3 + len(terms.EXTRA)
     assert "свежее объяснение" in glossary and "старое объяснение" not in glossary
+    assert "Медвежий рынок" in glossary and "Ведмежий ринок" in glossary and "Bear market" in glossary
     # модели напоминают уже объяснённые термины прошлых дней
     client = FakeClient()
     assert build_brief(cfg, conn, client=client)

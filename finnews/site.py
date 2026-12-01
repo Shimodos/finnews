@@ -11,7 +11,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from html import escape
 from pathlib import Path
 
-from . import db
+from . import db, terms
 from .config import Config
 from .fuel import LITRES_PER_GALLON
 from .market import EXCHANGES, SECTOR_SYMBOLS
@@ -1426,7 +1426,10 @@ def term_keys(names: dict) -> set[str]:
 def render_glossary(conn) -> str:
     """Все «термины дня» из обзоров; повтор термина показывается один раз, самый свежий."""
     seen, entries = set(), []
-    for day, data in _brief_days(conn):
+    # К терминам из обзоров добавляются возвращённые вручную; порядок — свежие первыми, при
+    # равном дне термин из обзора идёт раньше (сортировка сохраняет исходный порядок).
+    days = sorted([*_brief_days(conn), *terms.extra_days()], key=lambda item: item[0], reverse=True)
+    for day, data in days:
         keys = term_keys({lang: data[lang].get("term", "") for lang in LANGS})
         if not keys or keys & seen:  # совпало название хотя бы на одном языке
             continue
