@@ -495,7 +495,15 @@ def test_money(tmp_path):
     db.save_market(conn, json.dumps(data))
     db.put(conn, "fuel", json.dumps(prices))
     block = site.render(cfg, conn).split('class="market money"')[1].split("</section>")[0]
-    assert block.count('class="quote"') == 4 and "Brent crude" in block and "за унцию" in block
+    # сырьё (4) и криптовалюты (2) — карточки с графиком
+    assert block.count('class="quote"') == 6 and "Brent crude" in block and "за унцию" in block
+    assert "points" in data["quotes"]["BTC-USD"] and block.count("<polyline") == 6
+    assert all(text in block for text in ("Биткоин", "Біткоїн", "Bitcoin", "Ether (Ethereum)", "за монету"))
+    assert "с полуночи по Гринвичу" in block and "Криптовалюты, изменение с полуночи по UTC: биткоин $100.00" in market.summary(data)
+    # монета не ответила — её карточки нет, остальное на месте
+    del data["quotes"]["ETH-USD"]
+    db.save_market(conn, json.dumps(data))
+    assert site.render(cfg, conn).split('class="market money"')[1].split("</section>")[0].count('class="quote"') == 5
     assert block.count('class="fx"') == 6 and '<span class="one">1 € =</span> 1.1000 $' in block
     # бензин: доллары за литр (3.642 / 3.785 и 1.778 × 1.1), ниже — цена в местных единицах
     assert block.count('class="fact"') == 2
@@ -568,6 +576,8 @@ def test_cards(tmp_path):
     photo, text, _ = posts.build(collected, "ru", "markets", out / "cards")
     # карточка рынков, а не история с тем же окончанием в имени
     assert photo.name == "ru-03-markets.png" and "S&amp;P 500: " in text
+    # биткоин — в подписи и на самой карточке, в группе с сырьём
+    assert "Биткоин: " in text and "Биткоин" in (out / "cards" / "ru.html").read_text(encoding="utf-8")
     assert posts.build(collected, "ru", "main", tmp_path / "nowhere") is None
     term_photo, term_text, _ = posts.build(collected, "ru", "term", out / "cards")
     assert term_photo.name == "ru-04-term.png" and term_text.startswith("<b>") and len(term_text) <= posts.CAPTION

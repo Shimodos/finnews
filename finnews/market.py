@@ -80,6 +80,13 @@ CURRENCIES = {
     "EURUAH=X": "EUR/UAH",
 }
 
+# Криптовалюты: цена одной монеты в долларах. Торгуются круглосуточно и без выходных; день у
+# Yahoo начинается в полночь по UTC, от цены в этот момент и считается изменение.
+CRYPTO = {
+    "BTC-USD": "биткоин",
+    "ETH-USD": "эфир (Ethereum)",
+}
+
 MAX_POINTS = 32
 
 
@@ -180,6 +187,12 @@ def summary(data: dict, now: datetime | None = None) -> str:
     ]
     if rates:
         lines.append("Курсы валют, изменение за день: " + "; ".join(rates))
+    coins = [
+        f"{name} ${quotes[s]['price']:,.2f} ({_signed(quotes[s]['change'])})"
+        for s, name in CRYPTO.items() if s in quotes
+    ]
+    if coins:
+        lines.append("Криптовалюты, изменение с полуночи по UTC: " + "; ".join(coins))
     return "\n".join(lines)
 
 
@@ -229,9 +242,9 @@ def snapshot(cfg: Config, *, get=None) -> dict:
     get = get or _http_get
     pulse = list(dict.fromkeys([*INDEXES, *cfg.watchlist]))
     symbols = list(dict.fromkeys(
-        [*pulse, *SECTOR_SYMBOLS.values(), *LARGE_CAPS, *COMMODITIES, *CURRENCIES]
+        [*pulse, *SECTOR_SYMBOLS.values(), *LARGE_CAPS, *COMMODITIES, *CURRENCIES, *CRYPTO]
     ))
-    charted = {*pulse, *COMMODITIES}  # кому на странице рисуется график
+    charted = {*pulse, *COMMODITIES, *CRYPTO}  # кому на странице рисуется график
 
     def load(symbol: str):
         try:

@@ -27,21 +27,26 @@ NEWS = 3  # сколько карточек новостей в карусели
 MOVERS = 2  # сколько выросших и сколько упавших компаний на карточке лидеров
 
 # Строки таблицы «Рынки за день»: название группы (ru, uk, en) и символы. В пост помещается
-# семь строк, в историю — девять.
+# восемь строк в трёх группах, в историю — десять; четвёртая группа или ещё строка уже не влезают.
 GROUPS = {
     "us": ("США", "США", "US"),
     "abroad": ("Европа и Азия", "Європа й Азія", "Europe & Asia"),
-    "commodities": ("Сырьё", "Сировина", "Commodities"),
+    "commodities": ("Сырьё и криптовалюты", "Сировина і криптовалюти", "Commodities & crypto"),
 }
-POST_ROWS = (("us", ("^GSPC", "^IXIC")), ("abroad", ("^GDAXI", "^N225", "^HSI")), ("commodities", ("BZ=F", "GC=F")))
+POST_ROWS = (
+    ("us", ("^GSPC", "^IXIC")),
+    ("abroad", ("^GDAXI", "^N225", "^HSI")),
+    ("commodities", ("BZ=F", "GC=F", "BTC-USD")),
+)
 STORY_ROWS = (
     ("us", ("^GSPC", "^IXIC", "^DJI")),
     ("abroad", ("^FTSE", "^GDAXI", "^N225", "^HSI")),
-    ("commodities", ("BZ=F", "GC=F")),
+    ("commodities", ("BZ=F", "GC=F", "BTC-USD")),
 )
-NAMES = {  # короткие названия для сырья; у индексов название приходит с котировкой
+NAMES = {  # короткие названия для сырья и монет; у индексов название приходит с котировкой
     "BZ=F": ("Нефть Brent", "Нафта Brent", "Brent crude"),
     "GC=F": ("Золото", "Золото", "Gold"),
+    "BTC-USD": ("Биткоин", "Біткоїн", "Bitcoin"),
 }
 
 TEXT = {
@@ -149,9 +154,9 @@ p.txt { font-size: 38px; line-height: 1.42; margin-top: 36px; }
 .score { display: inline-flex; align-items: baseline; gap: 6px; font-family: var(--mono); font-size: 28px; color: var(--muted); margin-left: auto; white-space: nowrap; }
 .score b { font-size: 44px; color: var(--accent); font-weight: 500; }
 .row { display: flex; align-items: center; gap: 20px; }
-.group { font-family: var(--mono); font-size: 24px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 38px; padding-bottom: 12px; border-bottom: 2px solid var(--line); display: flex; }
+.group { font-family: var(--mono); font-size: 24px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 34px; padding-bottom: 12px; border-bottom: 2px solid var(--line); display: flex; }
 .group span { margin-left: auto; text-transform: none; letter-spacing: .02em; }
-.q { display: flex; align-items: center; padding: 20px 0; border-bottom: 2px solid var(--line); font-size: 40px; font-weight: 500; }
+.q { display: flex; align-items: center; padding: 14px 0; border-bottom: 2px solid var(--line); font-size: 40px; font-weight: 500; }
 .q .price { margin-left: auto; font-family: var(--mono); font-size: 30px; color: var(--muted); font-weight: 400; }
 .q .pct { width: 210px; margin-left: 30px; text-align: center; font-family: var(--mono); font-size: 34px; padding: 10px 0; border-radius: 14px; font-weight: 500; }
 .q .pct.up { background: var(--upbg); } .q .pct.down { background: var(--downbg); }

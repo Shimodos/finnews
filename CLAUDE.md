@@ -35,8 +35,9 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
   (библиотека `exchange_calendars`, без сети); попадают в снимок котировок под ключом `hours`.
 - `finnews/earnings.py` — календарь отчётов (Nasdaq).
 - `finnews/fuel.py` — недельные цены на бензин: США (EIA, разбор HTML-таблицы) и ЕС
-  (Еврокомиссия, xlsx читается без библиотек); лежат в `store` под ключом `fuel`. Сырьё и курсы
-  валют идут в общем снимке котировок (`market.COMMODITIES`, `market.CURRENCIES`).
+  (Еврокомиссия, xlsx читается без библиотек); лежат в `store` под ключом `fuel`. Сырьё, курсы
+  валют и криптовалюты идут в общем снимке котировок (`market.COMMODITIES`, `market.CURRENCIES`,
+  `market.CRYPTO`); названия для страницы — одноимённые списки в `site.py`.
 - `finnews/edgar.py` — свежие отчёты компаний (10-K, 10-Q, 8-K) из SEC EDGAR; лежат в `store`
   под ключом `filings`. Работает, только если задан `SEC_CONTACT`.
 - `finnews/macro.py` — макроданные из официальных источников (ФРБ Нью-Йорка, BLS, ЕЦБ, Eurostat);

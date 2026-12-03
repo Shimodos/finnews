@@ -146,6 +146,11 @@ COMMODITIES = (
     ("GC=F", ("Золото", "Золото", "Gold"), "per_ounce"),
     ("SI=F", ("Серебро", "Срібло", "Silver"), "per_ounce"),
 )
+# Криптовалюты: символ и название; цена — за одну монету.
+CRYPTO = (
+    ("BTC-USD", ("Биткоин", "Біткоїн", "Bitcoin")),
+    ("ETH-USD", ("Эфир (Ethereum)", "Ефір (Ethereum)", "Ether (Ethereum)")),
+)
 # Валюты: символ, название, «одна единица» слева, знак цены справа, знаков после запятой.
 CURRENCIES = (
     ("EURUSD=X", ("Евро", "Євро", "Euro"), "1 €", "$", 4),
@@ -232,9 +237,23 @@ UI = {
         "Securities and Exchange Commission (SEC). This is the primary source: the company's own words.",
     ),
     "document": ("документ →", "документ →", "document →"),
-    "money": ("Сырьё, валюты и бензин", "Сировина, валюти та бензин", "Commodities, currencies and gasoline"),
+    "money": (
+        "Сырьё, валюты, криптовалюты и бензин",
+        "Сировина, валюти, криптовалюти та бензин",
+        "Commodities, currencies, crypto and gasoline",
+    ),
     "commodities": ("Сырьё", "Сировина", "Commodities"),
     "currencies": ("Валюты", "Валюти", "Currencies"),
+    "cryptos": ("Криптовалюты", "Криптовалюти", "Crypto"),
+    "per_coin": ("за монету", "за монету", "per coin"),
+    "crypto_note": (
+        "Криптовалюты торгуются круглосуточно и без выходных. Процент показывает изменение с полуночи "
+        "по Гринвичу, цена — на момент обновления страницы.",
+        "Криптовалюти торгуються цілодобово й без вихідних. Відсоток показує зміну з півночі "
+        "за Гринвічем, ціна — на момент оновлення сторінки.",
+        "Crypto trades around the clock, weekends included. The percentage is the change since midnight "
+        "UTC; the price is as of the last page update.",
+    ),
     "gasoline": ("Бензин на заправке", "Бензин на заправці", "Gasoline at the pump"),
     "per_barrel": ("за баррель", "за барель", "per barrel"),
     "per_ounce": ("за унцию", "за унцію", "per ounce"),
@@ -1042,6 +1061,21 @@ def _money(data: dict, fuel: dict) -> str:
     )
     if rows:
         parts.append(f'<h3>{_ui("currencies")}</h3>{rows}{_ui("fx_note", "p", "lead")}')
+
+    coins = "".join(
+        '<div class="quote">'
+        f'<span class="name">{_tr([escape(n) for n in names])}</span>'
+        f'<span class="price">${q["price"]:,.2f}</span>{_pct(q["change"])}'
+        f'{_ui("per_coin", "span", "asof")}'
+        f'{_spark(q.get("points") or [], q["prev"], q["change"])}</div>'
+        for symbol, names in CRYPTO
+        for q in [quotes.get(symbol)] if q
+    )
+    if coins:
+        parts.append(
+            f'<h3>{_ui("cryptos")}</h3><div class="quotes" tabindex="0">{coins}</div>'
+            f'{_ui("crypto_note", "p", "lead")}'
+        )
 
     def tile(name: str, note: str, usd: float | None, was: float | None, local: list[str], period: str) -> str:
         """Плитка региона: главная цифра — доллары за литр, ниже цена в местных единицах."""
