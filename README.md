@@ -145,7 +145,8 @@ python -m http.server 4397 --directory site
 
 Сайт собирает и выкладывает GitHub Actions — `.github/workflows/publish.yml`:
 
-- запускается четыре раза в день по расписанию и вручную кнопкой «Run workflow»;
+- запускается четыре раза в день внешним планировщиком cron-job.org и вручную кнопкой
+  «Run workflow»; своего расписания в файле нет — GitHub запускал его с опозданием на часы;
 - ключ берёт из секрета репозитория `ANTHROPIC_API_KEY`, контакт для SEC — из секрета
   `SEC_CONTACT`, список тикеров — из переменной репозитория `WATCHLIST`;
 - после сборки отправляет посты в Telegram (секреты `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`);
@@ -160,7 +161,8 @@ python -m http.server 4397 --directory site
 (Settings → Pages → Custom domain), а DNS-записи домена ведут на GitHub Pages. Файл `CNAME`
 в репозитории не нужен.
 
-Расписание записано в двух местах этого файла — в `cron` и в `FINNEWS_SCHEDULE`; менять надо оба.
+Время сборок записано в двух местах — в заданиях cron-job.org и в `FINNEWS_SCHEDULE` этого файла;
+менять надо оба.
 
 База на GitHub и локальная `finnews.db` между собой не связаны. Локальные запуски `update`
 нужны только для разработки и тратят деньги на API отдельно.

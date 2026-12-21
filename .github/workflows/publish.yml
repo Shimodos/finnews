@@ -3,16 +3,11 @@ name: Publish site
 # Собирает новости, оценивает их через Claude и публикует страницу на GitHub Pages.
 # Нужен секрет репозитория ANTHROPIC_API_KEY; без него страница выйдет без перевода и оценок.
 
+# Расписания здесь нет: GitHub запускал сборки по времени с опозданием на часы или не запускал
+# вовсе. По времени сборку вызывает внешний планировщик cron-job.org — так же, как кнопка
+# «Run workflow». Время в UTC: 05:07, 12:07, 16:07 и 21:30 (по Киеву зимой 07:07, 14:07, 18:07
+# и 23:30, после закрытия биржи США); то же записано ниже в FINNEWS_SCHEDULE.
 on:
-  schedule:
-    # Время в UTC. По Киеву зимой: 07:07, 14:07, 18:07 и 23:30 (после закрытия биржи США).
-    # Не ровно в начале часа: в это время GitHub перегружен и может пропустить запуск.
-    - cron: "7 5,12,16 * * *"
-    - cron: "30 21 * * *"
-    # Ещё по одному запуску через полчаса: GitHub иногда не запускает сборку по расписанию вовсе.
-    # Всё расписание здесь запасное — см. задание gate ниже.
-    - cron: "37 5,12,16 * * *"
-    - cron: "3 22 * * *"
   workflow_dispatch:
 
 permissions:
@@ -26,38 +21,7 @@ concurrency:
 # Сборка и публикация — отдельные задания: если публикация споткнётся, её можно перезапустить
 # отдельно, не вызывая Claude заново.
 jobs:
-  # Решает, нужна ли сборка. Основной запуск делает внешний планировщик (cron-job.org): в то же
-  # время он вызывает эту сборку так же, как кнопка «Run workflow». Расписание GitHub осталось
-  # запасным: его запуск идёт, только если за последний час не было другой сборки — успешной или
-  # ещё идущей. Ручные запуски идут всегда.
-  gate:
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read # список запусков
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BACKUP: ${{ github.event_name == 'schedule' }}
-        run: |
-          # Не удалось спросить GitHub — считаем, что сборки не было: лишняя сборка лучше пропущенной.
-          recent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow publish.yml --limit 10 \
-            --json databaseId,createdAt,status,conclusion \
-            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID) | select((.createdAt | fromdateiso8601) > (now - 3600)) | select(.status != \"completed\" or .conclusion == \"success\")] | length" \
-            || echo 0)
-          echo "Запуск по расписанию GitHub: $BACKUP; других сборок за час: $recent"
-          if [ "$BACKUP" = "true" ] && [ "$recent" != "0" ]; then
-            echo "Сборка уже прошла, запасная не нужна."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-
   build:
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # запись базы в ветку data
@@ -102,7 +66,7 @@ jobs:
           WATCHLIST: ${{ vars.WATCHLIST || 'VOO,VT,AAPL' }}
           # Контакт для SEC EDGAR; без секрета блок отчётов компаний просто не появится.
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
-          # То же расписание, что в cron выше (UTC): по нему страница считает время до обновления.
+          # То же расписание, что в cron-job.org (UTC): по нему страница считает время до обновления.
           FINNEWS_SCHEDULE: "05:07,12:07,16:07,21:30"
           # Адрес сайта — для превью ссылки в соцсетях (картинке нужен полный адрес).
           FINNEWS_SITE_URL: "https://finnews.app"
