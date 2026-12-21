@@ -73,8 +73,13 @@ def parse_ec(content: bytes) -> dict:
     row = next((ref[1:] for ref, text in cells.items() if ref[0] == "A" and "EUR27" in text), None)
     if row is None:
         raise RuntimeError("Еврокомиссия: не нашёл строку со средней ценой по ЕС")
-    # дата в файле — число дней в счёте Excel (от 30.12.1899)
-    period = date(1899, 12, 30) + timedelta(days=int(float(cells["A2"])))
+    # Дата в файле бывает записана двумя способами: числом дней в счёте Excel (от 30.12.1899)
+    # или текстом вида 2026-12-14 — так стало с декабря 2026 года.
+    raw = cells["A2"].strip()
+    try:
+        period = date(1899, 12, 30) + timedelta(days=int(float(raw)))
+    except ValueError:
+        period = date.fromisoformat(raw[:10])
     return {"value": round(float(cells[f"B{row}"]) / 1000, 3), "period": period.isoformat()}
 
 

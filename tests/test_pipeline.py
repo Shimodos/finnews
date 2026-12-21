@@ -475,6 +475,14 @@ def test_money(tmp_path):
             '<row><c r="A4" t="s"><v>3</v></c><c r="B4"><v>1777.7697</v></c></row>'
         ))
     assert fuel.parse_ec(book.getvalue()) == {"value": 1.778, "period": "2026-11-23"}
+    # с декабря 2026 года дата в файле — текст, а не число дней Excel
+    text = io.BytesIO()
+    with zipfile.ZipFile(book) as old, zipfile.ZipFile(text, "w") as z:
+        z.writestr("xl/sharedStrings.xml", old.read("xl/sharedStrings.xml").decode("utf-8").replace(
+            "</sst>", "<si><t>2026-12-14</t></si></sst>"))
+        z.writestr("xl/worksheets/sheet1.xml", old.read("xl/worksheets/sheet1.xml").decode("utf-8").replace(
+            '<c r="A2"><v>46349</v></c>', '<c r="A2" s="6" t="s"><v>4</v></c>'))
+    assert fuel.parse_ec(text.getvalue()) == {"value": 1.778, "period": "2026-12-14"}
 
     def broken():
         raise RuntimeError("нет ответа")
