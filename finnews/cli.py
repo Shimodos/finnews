@@ -136,7 +136,10 @@ def cmd_fuel(cfg, conn, args) -> None:
     if age is not None and age < MACRO_MAX_AGE_HOURS and not getattr(args, "force", False):
         print(f"Цены на бензин свежие (обновлены {age:.0f} ч назад) — пропускаю.")
         return
-    data = fuel.refresh(json.loads(saved) if saved else {})
+    if not cfg.eia_api_key:
+        print("EIA_API_KEY не задан — цена бензина в США, скорее всего, не обновится.")
+    sources = {"us": lambda: fuel.us(cfg.eia_api_key), "eu": fuel.eu}
+    data = fuel.refresh(json.loads(saved) if saved else {}, sources)
     db.put(conn, "fuel", json.dumps(data, ensure_ascii=False))
     conn.commit()
     print(f"Цен на бензин: {len(data)}")

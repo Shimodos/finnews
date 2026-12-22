@@ -43,6 +43,8 @@ class Config:
     schedule: list[str] = field(default_factory=list)
     # Контакт для запросов к SEC EDGAR (его требует SEC); пусто — отчёты компаний не запрашиваются.
     sec_contact: str = ""
+    # Ключ открытого API EIA — цена бензина в США; пусто — она не обновляется.
+    eia_api_key: str = ""
     # Адрес сайта, например https://finnews.app — для превью ссылки в соцсетях. Пусто — без превью.
     site_url: str = ""
 
@@ -64,5 +66,6 @@ def load_config() -> Config:
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", ""),
         schedule=[t.strip() for t in os.getenv("FINNEWS_SCHEDULE", "").split(",") if t.strip()],
         sec_contact=os.getenv("SEC_CONTACT", "").strip(),
+        eia_api_key=os.getenv("EIA_API_KEY", "").strip(),
         site_url=os.getenv("FINNEWS_SITE_URL", "").strip(),
     )

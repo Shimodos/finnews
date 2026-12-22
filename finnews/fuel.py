@@ -1,8 +1,8 @@
 """Цены на бензин на заправках: США и Евросоюз.
 
-Оба источника официальные, без ключа и обновляются раз в неделю:
+Оба источника официальные и обновляются раз в неделю:
 - США — Управление энергетической информации (EIA): средняя цена обычного бензина, доллары
-  за галлон; на странице шесть последних недель;
+  за галлон; читается через открытый API EIA по бесплатному ключу;
 - ЕС — еженедельный «Нефтяной бюллетень» Еврокомиссии: средняя цена Euro-super 95 с налогами
   по 27 странам, евро за 1000 литров; файл xlsx, ссылка на него берётся со страницы бюллетеня.
 
@@ -23,6 +23,17 @@ log = logging.getLogger(__name__)
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 EIA_URL = "https://www.eia.gov/dnav/pet/pet_pri_gnd_dcus_nus_w.htm"
+# Открытый API EIA (нужен бесплатный ключ EIA_API_KEY): недельная цена обычного бензина по стране,
+# последние недели сверху. Ключ передаётся только в адресе запроса — так требует документация.
+EIA_API = "https://api.eia.gov/v2/petroleum/pri/gnd/data/"
+EIA_QUERY = {
+    "frequency": "weekly",
+    "data[0]": "value",
+    "facets[series][]": "EMM_EPMR_PTE_NUS_DPG",
+    "sort[0][column]": "period",
+    "sort[0][direction]": "desc",
+    "length": "4",
+}
 EC_PAGE = "https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en"
 LITRES_PER_GALLON = 3.785411784
 
@@ -49,8 +60,37 @@ def parse_eia(html: str) -> dict:
     return {"value": values[-1], "prev": values[-2], "period": period.isoformat()}
 
 
-def us() -> dict:
-    return parse_eia(_get(EIA_URL).text)
+def parse_eia_api(payload: dict) -> dict:
+    """Ответ API EIA (строки от новых к старым) -> последняя и предыдущая недельная цена.
+
+    Значения приходят строками; период недели — дата вида 2026-12-14.
+    """
+    rows = []
+    for row in (payload.get("response") or {}).get("data") or []:
+        try:
+            rows.append((date.fromisoformat(str(row["period"])[:10]), float(row["value"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    rows.sort(reverse=True)
+    if len(rows) < 2:
+        raise RuntimeError("EIA: в ответе API меньше двух недель с ценой")
+    return {"value": rows[0][1], "prev": rows[1][1], "period": rows[0][0].isoformat()}
+
+
+def us(api_key: str = "") -> dict:
+    """Цена в США. С ключом — открытый API EIA; без ключа — страница сайта (её EIA закрыла
+    от автоматических запросов в декабре 2026 года, так что без ключа цена не обновится)."""
+    if not api_key:
+        return parse_eia(_get(EIA_URL).text)
+    try:
+        response = httpx.get(EIA_API, params={**EIA_QUERY, "api_key": api_key}, timeout=60)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        # Ключ стоит в адресе запроса, а текст ошибки httpx содержит адрес — в журнал его не пускаем.
+        raise RuntimeError(f"EIA: API ответил {error.response.status_code}") from None
+    except httpx.HTTPError as error:
+        raise RuntimeError(f"EIA: API недоступен ({type(error).__name__})") from None
+    return parse_eia_api(response.json())
 
 
 def parse_ec(content: bytes) -> dict:

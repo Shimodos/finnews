@@ -462,6 +462,10 @@ def test_money(tmp_path):
         '<td class="DataB">9.999</td><td class="Current2">9.999</td><td class="DataHist">x</td></tr>'
     )
     assert fuel.parse_eia(html) == {"value": 3.642, "prev": 3.805, "period": "2026-11-23"}
+    # API EIA: значения строками, порядок строк любой, строка без цены пропускается
+    rows = [{"period": "2026-11-16", "value": "3.805"}, {"period": "2026-11-23", "value": "3.642"},
+            {"period": "2026-11-30", "value": None}]
+    assert fuel.parse_eia_api({"response": {"data": rows}}) == {"value": 3.642, "prev": 3.805, "period": "2026-11-23"}
 
     # Еврокомиссия: xlsx с пустой ячейкой без закрывающего тега перед нужной строкой
     book = io.BytesIO()
