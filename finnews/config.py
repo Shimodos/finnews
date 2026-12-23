@@ -39,6 +39,8 @@ class Config:
     watchlist: list[str] = field(default_factory=list)
     telegram_token: str = ""
     telegram_chat_id: str = ""
+    # Личный чат владельца: сюда приходит готовый ролик. Пусто — ролик только на странице карточек.
+    telegram_owner_id: str = ""
     # Когда страница пересобирается: время UTC вида "05:00". Пусто — отсчёта на странице нет.
     schedule: list[str] = field(default_factory=list)
     # Контакт для запросов к SEC EDGAR (его требует SEC); пусто — отчёты компаний не запрашиваются.
@@ -64,6 +66,7 @@ def load_config() -> Config:
         watchlist=watchlist,
         telegram_token=os.getenv("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", ""),
+        telegram_owner_id=os.getenv("TELEGRAM_OWNER_ID", "").strip(),
         schedule=[t.strip() for t in os.getenv("FINNEWS_SCHEDULE", "").split(",") if t.strip()],
         sec_contact=os.getenv("SEC_CONTACT", "").strip(),
         eia_api_key=os.getenv("EIA_API_KEY", "").strip(),

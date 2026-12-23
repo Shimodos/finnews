@@ -39,6 +39,12 @@ def card_file(cards_dir, lang: str, name: str) -> Path | None:
     return next((p for p in sorted(Path(cards_dir).glob("*.png")) if pattern.fullmatch(p.name)), None)
 
 
+def reel_file(cards_dir, lang: str, day: str) -> Path | None:
+    """Сегодняшний ролик для поста «термин дня» (его кладёт команда reel); ролик есть только на русском."""
+    path = Path(cards_dir) / f"reel-{day}.mp4"
+    return path if lang == "ru" and path.exists() else None
+
+
 def main_caption(data: dict, lang: str) -> str:
     """Заголовок дня, подводка, до трёх событий и оговорка. Пусто — обзора дня нет."""
     i = LANGS.index(lang)

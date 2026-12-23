@@ -1,0 +1,11 @@
+{
+  "name": "finnews-reels",
+  "private": true,
+  "description": "Вертикальные ролики finnews: термин дня с голосом и субтитрами",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "hyperframes": "0.10.65"
+  }
+}

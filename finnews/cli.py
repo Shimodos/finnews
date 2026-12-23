@@ -2,14 +2,17 @@ import argparse
 import json
 import logging
 import os
+import subprocess
 import sys
 
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
+import anthropic
 import httpx
 
-from . import cards, db, earnings, edgar, fuel, hours, macro, market, posts, site, telegram
+from . import cards, db, earnings, edgar, fuel, hours, macro, market, posts, reel, site, telegram
 from .collect import collect
 from .config import load_config, yahoo_ticker_feed
 from .llm import build_brief, build_digest, build_weekly, explain_movers, group_events, score_articles
@@ -82,11 +85,17 @@ def cmd_post(cfg, conn, args) -> None:
             print(f"Пост «{kind}» не собран: нет данных за сутки или картинки (сначала команда cards).")
             continue
         photo, caption, button = post
+        # Термин дня выходит роликом; нет сегодняшнего ролика — картинкой.
+        today = data["now"].date().isoformat()
+        video = posts.reel_file(Path(args.out) / "cards", args.lang, today) if kind == "term" else None
         if not live:
-            print(f"Картинка: {photo}\nКнопка: {button[0]} -> {button[1]}\n\n{caption}\n")
+            print(f"{'Ролик' if video else 'Картинка'}: {video or photo}\nКнопка: {button[0]} -> {button[1]}\n\n{caption}\n")
             continue
         try:
-            telegram.send_photo(cfg.telegram_token, chat, photo, caption, button=button)
+            if video:
+                telegram.send_video(cfg.telegram_token, chat, video, caption, html=True, button=button)
+            else:
+                telegram.send_photo(cfg.telegram_token, chat, photo, caption, button=button)
         except (RuntimeError, OSError, httpx.HTTPError) as error:
             # У ошибок httpx в тексте адрес запроса с токеном — печатаем только её вид.
             reason = error if isinstance(error, RuntimeError) else type(error).__name__
@@ -98,6 +107,38 @@ def cmd_post(cfg, conn, args) -> None:
             # Отметка только для канала: пробная отправка себе повторной публикации не мешает.
             db.put(conn, f"post:{kind}", now.date().isoformat())
             conn.commit()
+    if failed:
+        sys.exit(1)
+
+
+def cmd_reel(cfg, conn, args) -> None:
+    """Ролик «термин дня»: собрать раз в день, положить на страницу карточек, прислать владельцу."""
+    if args.pending:
+        sys.exit(0 if reel.pending(conn) else 1)
+    failed = False
+    try:
+        day = reel.make(cfg, conn)
+        print(f"Ролик готов: {day}" if day else "Ролик сегодня не нужен: нет термина или ключа ELEVENLABS_API_KEY.")
+    except (RuntimeError, OSError, subprocess.SubprocessError, anthropic.APIError) as error:
+        print(f"Ролик не собран: {error}", file=sys.stderr)
+        day, failed = None, True
+    host = urlparse(cfg.site_url).netloc or "finnews.app"
+    shown = reel.publish(host, args.out)
+    print(f"На странице карточек ролик за {shown}." if shown else "На странице карточек ролика нет.")
+    chat = args.to or cfg.telegram_owner_id
+    if day and day == shown and cfg.telegram_token and chat and (args.to or db.get(conn, "post:reel")[0] != day):
+        try:
+            video = Path(args.out) / "cards" / f"reel-{day}.mp4"
+            telegram.send_video(cfg.telegram_token, chat, video, reel.tweet(reel.about(day), host))
+            print("Ролик отправлен в личный чат.")
+            if not args.to:
+                db.put(conn, "post:reel", day)
+                conn.commit()
+        except (RuntimeError, OSError, httpx.HTTPError) as error:
+            # У ошибок httpx в тексте адрес запроса с токеном — печатаем только её вид.
+            reason = error if isinstance(error, RuntimeError) else type(error).__name__
+            print(f"Ролик не отправлен: {reason}", file=sys.stderr)
+            failed = True
     if failed:
         sys.exit(1)
 
@@ -274,6 +315,11 @@ def main() -> None:
     p.add_argument("--out", default="site", help="папка сайта, в которой лежат карточки")
     p.add_argument("--dry-run", action="store_true", help="вывести в консоль, не отправлять")
     p.set_defaults(func=cmd_post)
+    p = sub.add_parser("reel", help="собрать ролик «термин дня» (тратит Claude и ElevenLabs, раз в день)")
+    p.add_argument("--pending", action="store_true", help="только проверить: код 0 — сегодня ролик ещё предстоит собрать")
+    p.add_argument("--to", default="", help="куда прислать ролик вместо TELEGRAM_OWNER_ID")
+    p.add_argument("--out", default="site", help="папка сайта, в которой лежат карточки")
+    p.set_defaults(func=cmd_reel)
 
     args = parser.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(message)s")

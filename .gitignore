@@ -5,3 +5,11 @@ __pycache__/
 *.db
 .pytest_cache/
 site/
+reels/node_modules/
+reels/.hyperframes/
+reels/audio/
+reels/renders/
+reels/keep/
+reels/*.html
+!reels/index.html
+reels/terms/20*.json

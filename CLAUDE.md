@@ -22,6 +22,7 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
 - Только пересобрать страницы из базы, без сети и без трат: `uv run finnews site`
 - Посты в канал Telegram: `uv run finnews post main --dry-run` (ещё `term`, `markets`, `due`); `--to <chat_id>` —
   отправить себе, а не в канал. Без `--dry-run` и `--to` пост уходит в настоящий канал.
+- Ролик «термин дня»: `uv run finnews reel` (`--to <chat_id>` — прислать в другой чат)
 - Старый дайджест в Telegram: `uv run finnews run --dry-run`, `digest`, `chat-id`. Без `--dry-run`
   `run` и `digest` шлют текст в тот же `TELEGRAM_CHAT_ID`, то есть в канал.
 
@@ -59,7 +60,12 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
   дня (`headline`, `lead`) приходит вместе с обзором.
 - `finnews/posts.py` — посты для канала в Telegram: подпись, картинка из `site/cards/`, кнопка на
   сайт и расписание (`due`). Отметки об отправленном — в `store` под ключами `post:<вид>`.
-- `finnews/telegram.py` — отправка в Telegram (текст, картинка с подписью и кнопкой), поиск chat_id.
+- `finnews/reel.py` — ролик «термин дня»: сценарий от Claude (Sonnet) с проверкой, хранение в
+  `reels/keep`, место на странице карточек, текст для X. Один ролик на день.
+- `reels/` — сборка видео (Node): `voice.mjs` — озвучка ElevenLabs, `sound.mjs` — музыка и
+  сведение, `scenes.mjs` и `index.html` — сцены, `make.mjs` — всё вместе. Места и длины подписей
+  в `scenes.mjs` связаны с ограничениями в `reel.py`: менять вместе.
+- `finnews/telegram.py` — отправка в Telegram (текст, картинка с подписью и кнопкой, видео), поиск chat_id.
 - `finnews/cli.py` — команды.
 - `.github/workflows/publish.yml` — сборка по расписанию и выкладка на GitHub Pages; база
   хранится в ветке `data`.
@@ -72,6 +78,7 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
 - Инструмент объясняет новости и не даёт советов покупать или продавать конкретные бумаги.
 - Модели задаются через `FINNEWS_SCORE_MODEL` и `FINNEWS_DIGEST_MODEL`; идентификаторы моделей в коде не менять без просьбы.
 - Команды `update`, `score`, `events`, `movers`, `brief`, `weekly` тратят деньги на Claude API — не запускать их без надобности; для проверки вёрстки хватает `site`.
+- Команда `reel` раз в день тратит Claude и кредиты ElevenLabs; `reel --pending` только проверяет.
 - Любой текст на странице — на трёх языках (ru, uk, en) через `UI` и `_tr`.
 - Yahoo и Nasdaq — неофициальные источники: их отказ не должен ломать сборку, блок просто не показывается.
 - Локальная `finnews.db` и база в ветке `data` не связаны; на сайт попадает только вторая.

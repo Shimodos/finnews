@@ -102,7 +102,19 @@ TEXT = {
     ),
     "caption": ("Подпись к посту-карусели", "Підпис до поста-каруселі", "Caption for the carousel post"),
     "copy": ("Скопировать подпись", "Скопіювати підпис", "Copy caption"),
+    # ролик с термином дня: на страницу его добавляет finnews/reel.py, пока только на русском
+    "reel": ("Ролик: термин дня", "Ролик: термін дня", "Reel: term of the day"),
+    "reel_hint": (
+        "Вертикальное видео с голосом и субтитрами — для X, Reels и Shorts.",
+        "Вертикальне відео з голосом і субтитрами — для X, Reels і Shorts.",
+        "Vertical video with voice and captions, for X, Reels and Shorts.",
+    ),
+    "reel_get": ("Скачать ролик (MP4)", "Завантажити ролик (MP4)", "Download the reel (MP4)"),
+    "reel_caption": ("Текст к ролику для X", "Текст до ролика для X", "Text for X"),
 }
+
+# Место для ролика на странице cards/index.html: между этими метками
+REEL_START, REEL_END = "<!--reel-->", "<!--/reel-->"
 
 LOGO = (
     '<svg viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"'
@@ -490,7 +502,8 @@ def index(data: dict, files: dict) -> str:
                     '<button type="button" onclick="const t=this.previousElementSibling;t.select();'
                     f'if(navigator.clipboard)navigator.clipboard.writeText(t.value)">{TEXT["copy"][i]}</button>'
                 )
-        sections.append(f'<section><h2>{lang}</h2><p class="hint">{TEXT["tap"][i]}</p>{"".join(blocks)}</section>')
+        reel = REEL_START + REEL_END if lang == "ru" else ""
+        sections.append(f'<section><h2>{lang}</h2>{reel}<p class="hint">{TEXT["tap"][i]}</p>{"".join(blocks)}</section>')
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
         '<meta name="viewport" content="width=device-width, initial-scale=1"><title>finnews — cards</title>'
@@ -500,7 +513,9 @@ def index(data: dict, files: dict) -> str:
         "section{border-top:1px solid #e6e3da;margin-top:32px}h3{margin:28px 0 4px}h4{margin:20px 0 8px}"
         ".hint{color:#7d7a70;margin:0 0 12px;max-width:720px}figure{margin:0}"
         "figcaption{font:12px ui-monospace,monospace;color:#7d7a70;margin-top:4px}"
-        "button{margin-top:8px;padding:8px 14px;font:inherit;cursor:pointer}</style></head>"
+        "button{margin-top:8px;padding:8px 14px;font:inherit;cursor:pointer}"
+        ".get{display:inline-block;padding:10px 16px;border-radius:8px;background:#d4412b;color:#fff;text-decoration:none}"
+        "video{display:block;background:#e6e3da}</style></head>"
         f'<body><h1>finnews — cards · {data["now"]:%Y-%m-%d %H:%M}</h1>{"".join(sections)}</body></html>'
     )
 

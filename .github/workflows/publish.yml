@@ -43,6 +43,10 @@ jobs:
             git show FETCH_HEAD:finnews.db > finnews.db
             echo "found=true" >> "$GITHUB_OUTPUT"
             ls -l finnews.db
+            # Рядом с базой лежит последний ролик: без него каждая сборка платила бы за озвучку заново.
+            if git cat-file -e FETCH_HEAD:reels/keep 2>/dev/null; then
+              git archive FETCH_HEAD reels/keep | tar -x
+            fi
           else
             echo "Ветки data ещё нет"
           fi
@@ -73,9 +77,37 @@ jobs:
           # Адрес сайта — для превью ссылки в соцсетях (картинке нужен полный адрес).
           FINNEWS_SITE_URL: "https://finnews.app"
 
-      # Посты в канал Telegram: утром — главное за день, после закрытия биржи США — рынки.
-      # Команда сама решает, что пора отправить, и помечает отправленное в базе (поэтому шаг стоит
-      # до сохранения базы). Сбой здесь сайт не останавливает; без секретов пост просто печатается.
+      # Ролик «термин дня»: собирается один раз в день, в остальные сборки только кладётся на страницу
+      # карточек. Сбой здесь сайт не останавливает; без секрета ELEVENLABS_API_KEY шаг ничего не тратит.
+      - uses: actions/setup-node@v7
+        continue-on-error: true
+        with:
+          node-version: "22"
+
+      - name: Make reel
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          if finnews reel --pending; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg > /dev/null
+            # Скриптам установки чужих пакетов ключи не показываем
+            env -u ANTHROPIC_API_KEY -u ELEVENLABS_API_KEY -u TELEGRAM_BOT_TOKEN -u TELEGRAM_OWNER_ID \
+              npm ci --prefix reels --no-audit --no-fund
+          fi
+          finnews reel
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          # Личный чат владельца: сюда бот присылает готовый ролик. Без секрета — только страница карточек.
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+          FINNEWS_SITE_URL: "https://finnews.app"
+
+      # Посты в канал Telegram: утром — главное за день, днём — термин дня (роликом, поэтому шаг стоит
+      # после него), после закрытия биржи США — рынки. Команда сама решает, что пора отправить, и
+      # помечает отправленное в базе (поэтому шаг стоит до сохранения базы). Сбой здесь сайт не
+      # останавливает; без секретов пост просто печатается.
       - name: Post to Telegram
         continue-on-error: true
         run: finnews post due
@@ -90,11 +122,15 @@ jobs:
         run: |
           tmp="$(mktemp -d)"
           cp finnews.db "$tmp/"
+          if [ -d reels/keep ]; then
+            mkdir "$tmp/reels"
+            cp -r reels/keep "$tmp/reels/"
+          fi
           cd "$tmp"
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add finnews.db
+          git add -A
           git commit -q -m "Database snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
         env:
