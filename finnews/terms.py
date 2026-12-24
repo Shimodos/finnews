@@ -42,12 +42,25 @@ RENAMED: dict[str, dict[str, str]] = {
 }
 
 
+# Нескладные фразы в объяснениях: {язык: {как в базе: как показывать}}.
+REWORDED: dict[str, dict[str, str]] = {
+    "ru": {
+        "Поэтому такие данные следят за ним внимательно, когда": "Поэтому за ним внимательно следят, когда",
+    },
+}
+
+
 def rename(data: dict) -> None:
-    """Заменяет в обзоре дня неудачное название термина исправленным."""
+    """Заменяет в обзоре дня неудачное название термина и нескладные фразы его объяснения."""
     for lang, names in RENAMED.items():
         text = data[lang]
         if text.get("term") in names:
             text["term"] = names[text["term"]]
+    for lang, phrases in REWORDED.items():
+        text = data[lang]
+        for old, new in phrases.items():
+            if old in str(text.get("term_explained") or ""):
+                text["term_explained"] = text["term_explained"].replace(old, new)
 
 
 def extra_days() -> list[tuple[date, dict]]:
