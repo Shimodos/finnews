@@ -1306,6 +1306,7 @@ def _brief_days(conn) -> list:
             continue
         data = _loads(row["data"])
         if all(isinstance(data.get(lang), dict) for lang in LANGS):
+            terms.rename(data)
             result.append((day, data))
     return result
 
