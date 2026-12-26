@@ -570,6 +570,16 @@ def test_cards(tmp_path):
     assert shots[0][0].endswith("ru.html?c=cover") and shots[0][1] == cards.POST
     assert any(size == cards.STORY for _, size in shots)
 
+    # разовый сбой браузера на первой картинке: повторная попытка, все картинки на месте
+    tries = []
+
+    def flaky(url, path, size):
+        tries.append(url)
+        return len(tries) > 1 and shot(url, path, size)
+
+    assert cards.build(cfg, conn, out_dir=str(out), shot=flaky) == (total, total)
+    assert tries[0] == tries[1] and len(tries) == total + 1
+
     page = (out / "cards" / "ru.html").read_text(encoding="utf-8")
     # заголовок дня из обзора, счётчик слайдов, перевод новости, адрес сайта из настроек
     assert "Заголовок дня" in page and "2 / 5" in page and "Заголовок по-русски" in page

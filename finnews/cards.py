@@ -25,6 +25,7 @@ POST = (1080, 1350)  # пост 4:5
 STORY = (1080, 1920)  # история 9:16
 NEWS = 3  # сколько карточек новостей в карусели
 MOVERS = 2  # сколько выросших и сколько упавших компаний на карточке лидеров
+RETRIES = 3  # сколько повторных попыток снять картинку на всю сборку: зависший браузер ждём по 90 секунд
 
 # Строки таблицы «Рынки за день»: название группы (ru, uk, en) и символы. В пост помещается
 # восемь строк в трёх группах, в историю — десять; четвёртая группа или ещё строка уже не влезают.
@@ -551,10 +552,14 @@ def screenshot(browser: str, url: str, path: Path, size: tuple[int, int]) -> boo
         # На серверах сборки Chrome без этого флага не запускается; страница при этом наша же.
         args.insert(1, "--no-sandbox")
     try:
-        subprocess.run(args, capture_output=True, timeout=90)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return path.exists() and path.stat().st_size > 0
+        done = subprocess.run(args, capture_output=True, timeout=90)
+        problem = f"код {done.returncode}: {done.stderr.decode('utf-8', 'replace').strip()[-500:]}"
+    except (OSError, subprocess.SubprocessError) as error:
+        problem = f"{type(error).__name__}: {str(error)[-200:]}"
+    if path.exists() and path.stat().st_size > 0:
+        return True
+    print(f"Картинка {path.name} не получилась — {problem}")
+    return False
 
 
 def build(cfg: Config, conn, *, hours: int = 24, out_dir: str = "site", shot=None) -> tuple[int, int]:
@@ -573,6 +578,7 @@ def build(cfg: Config, conn, *, hours: int = 24, out_dir: str = "site", shot=Non
     data = collect(cfg, conn, hours=hours)
     files: dict = {}
     total = images = 0
+    retries = RETRIES
     for lang in LANGS:
         items = cards(data, lang)
         sheet = out / f"{lang}.html"
@@ -581,12 +587,17 @@ def build(cfg: Config, conn, *, hours: int = 24, out_dir: str = "site", shot=Non
         for n, (name, size, _) in enumerate(items, 1):
             total += 1
             target = out / f"{lang}-{n:02d}-{name}.png"
-            if shot and shot(f"{sheet.resolve().as_uri()}?c={name}", target, size):
+            url = f"{sheet.resolve().as_uri()}?c={name}"
+            ready = bool(shot) and shot(url, target, size)
+            while shot and not ready and retries:  # браузер на сервере изредка сбоит — пробуем ещё раз
+                retries -= 1
+                ready = shot(url, target, size)
+            if ready:
                 images += 1
                 files[lang].append((name, target.name))
             else:
                 if shot and not images:
-                    shot = None  # первая же картинка не получилась — дальше не пробуем
+                    shot = None  # первая же картинка не получилась и с повторами — дальше не пробуем
                 files[lang].append((name, f"{lang}.html?c={name}"))
     (out / "index.html").write_text(index(data, files), encoding="utf-8")
     return total, images
