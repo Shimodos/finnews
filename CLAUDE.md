@@ -64,7 +64,9 @@ https://finnews.app (GitHub Pages со своим доменом). Исходн�
   `reels/keep`, место на странице карточек, текст для X. Один ролик на день.
 - `reels/` — сборка видео (Node): `voice.mjs` — озвучка ElevenLabs, `sound.mjs` — музыка и
   сведение, `scenes.mjs` и `index.html` — сцены, `make.mjs` — всё вместе. Места и длины подписей
-  в `scenes.mjs` связаны с ограничениями в `reel.py`: менять вместе.
+  в `scenes.mjs` связаны с ограничениями в `reel.py`: менять вместе. Призыв подписаться в конце
+  каждого ролика записан один раз и лежит в git: `terms/outro.json` и `audio/outro-artem.*`. Новый
+  текст — поправить `outro.json` и один раз запустить `voice.mjs outro` (тратит кредиты).
 - `finnews/telegram.py` — отправка в Telegram (текст, картинка с подписью и кнопкой, видео), поиск chat_id.
 - `finnews/cli.py` — команды.
 - `.github/workflows/publish.yml` — сборка по расписанию и выкладка на GitHub Pages; база

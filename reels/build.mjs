@@ -5,13 +5,19 @@ import { buildScenes, esc, finalCard } from "./scenes.mjs";
 import { timing } from "./timing.mjs";
 
 export async function build(id) {
-  const { term, lines, start, speechEnd, final, total, file } = await timing(id);
+  const { term, lines, start, speechEnd, outro, final, total, file } = await timing(id);
   const template = await readFile("index.html", "utf8");
   const scenes = buildScenes(term, lines, final);
   const clip = (from, to) => `data-start="${from.toFixed(2)}" data-duration="${(to - from).toFixed(2)}"`;
   const end = start.at(-1);
   const cue = lines.at(-1).find(([w]) => w.toLowerCase().startsWith(term.final.cue.toLowerCase()));
   if (!cue) throw new Error(`${id}: в последней фразе нет слова «${term.final.cue}»`);
+  // Строки призыва появляются на своих словах: кнопка, адрес сайта, о чём канал
+  const outroAt = ["подписывайтесь", "finnews", "рассказываем"].map((word) => {
+    const hit = outro.words.find(([w]) => w.toLowerCase().startsWith(word));
+    if (!hit) throw new Error(`в призыве (terms/outro.json) нет слова «${word}»`);
+    return hit[1];
+  });
 
   const values = {
     title: esc(term.final.title.join(" ")),
@@ -23,7 +29,7 @@ export async function build(id) {
     scenes: scenes.map((s, i) =>
       `<section id="s${i}" class="clip" ${clip(...s.clip)} data-track-index="${i + 1}">${s.html}</section>`).join("\n\n  "),
     answer: finalCard(term.final),
-    data: JSON.stringify({ lines, scenes: scenes.map((s) => s.data), speechEnd, answerAt: cue[1] })
+    data: JSON.stringify({ lines, scenes: scenes.map((s) => s.data), speechEnd, answerAt: cue[1], outroAt })
       .replaceAll("<", "\\u003c"), // текст пишет модель: «</script>» в нём не должен закрыть скрипт
   };
   await writeFile(`${id}.html`, template.replace(/\{\{(\w+)\}\}/g, (_, k) => {

@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 
 export const DEFAULT_VOICE = "artem"; // выбор пользователя, 23.12.2026
 export const LEAD = 0.3; // пауза до первого слова
-const TAIL = 2.2; // сколько держится последний кадр после речи
+const OUTRO = "outro"; // призыв подписаться: записан один раз (terms и audio), звучит в конце каждого ролика
+const GAP = 0.6; // пауза между ответом и призывом
+const TAIL = 1.6; // сколько держится последний кадр после речи
 
 // Слово в сценарии может писаться и читаться по-разному: 50{пятьдесят}, P/E{пи-и}
 const token = (raw) => {
@@ -30,7 +32,8 @@ function estimate(tokens) {
   }));
 }
 
-export async function timing(id, voice = DEFAULT_VOICE) {
+// Слова с временем, когда они звучат; from — когда начинается запись
+async function spoken(id, voice, from) {
   const term = await loadTerm(id);
   const file = `audio/${id}-${voice}`;
   const voiced = existsSync(`${file}.json`);
@@ -39,13 +42,20 @@ export async function timing(id, voice = DEFAULT_VOICE) {
   const lines = term.tokens.map((line) => line.map(({ show, say }) => {
     const w = words[i++];
     if (w?.text !== say) throw new Error(`${id}: в озвучке «${w?.text}», в сценарии «${say}» — озвучьте заново`);
-    return [show, +(w.start + LEAD).toFixed(3)];
+    return [show, +(w.start + from).toFixed(3)];
   }));
-  const speechEnd = words.at(-1).end + LEAD;
+  return { term, voiced, file, lines, end: words.at(-1).end + from };
+}
+
+export async function timing(id, voice = DEFAULT_VOICE) {
+  const { term, voiced, file, lines, end: speechEnd } = await spoken(id, voice, LEAD);
+  const outroAt = +(speechEnd + GAP).toFixed(3);
+  const outro = await spoken(OUTRO, voice, outroAt);
   const start = lines.map((line) => line[0][1]);
   return {
     term, voiced, file, lines, start, speechEnd,
+    outro: { file: outro.file, at: outroAt, end: outro.end, words: outro.lines.flat() },
     final: start.at(-1) - 0.2, // здесь красный круг закрывает кадр
-    total: Math.ceil((speechEnd + TAIL) * 30) / 30,
+    total: Math.ceil((outro.end + TAIL) * 30) / 30,
   };
 }

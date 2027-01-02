@@ -6,7 +6,7 @@ import { LEAD, timing } from "./timing.mjs";
 
 const RATE = 48000;
 const id = process.argv[2];
-const { final, total, voiced, file } = await timing(id);
+const { final, total, voiced, file, outro } = await timing(id);
 const raw = `audio/${id}-music.wav`;
 
 // Восемь тактов до финального экрана, на нём — разрешение в до мажор.
@@ -68,8 +68,20 @@ BARS.forEach(([low, chord], b) => {
   });
   if (b >= 2 && b < 7) [0, 0.25, 0.5, 0.75].forEach((q) => kick(at + q * bar, 0.22));
 });
+// Призыв подписаться: два спокойных такта, и на последнем слове снова до мажор
+const half = (outro.end - 0.3 - outro.at) / 2;
+[["F2", "A3 C4 F4"], ["G2", "G3 B3 D4"]].forEach(([low, chord], b) => {
+  const at = outro.at + b * half;
+  const notes = chord.split(" ");
+  pad(at, half, notes, 0.045);
+  bass(at, half * 0.9, hz(low), 0.13);
+  [0, 2, 1, 2].forEach((k, e) => pluck(at + e * half / 4, hz(notes[k], 1), e ? 0.10 : 0.15, e % 2 ? 0.35 : -0.35));
+});
+pad(outro.end - 0.3, total - outro.end + 0.3, ["C4", "E4", "G4"], 0.06);
+bass(outro.end - 0.3, 2, hz("C3"), 0.18);
+pluck(outro.end - 0.3, hz("C5"), 0.15, 0, 0.9);
 // Финал: аккорд и три ноты вверх, как линия логотипа
-pad(final, total - final, ["C4", "E4", "G4"], 0.06);
+pad(final, outro.at - final, ["C4", "E4", "G4"], 0.06);
 bass(final, 3, hz("C3"), 0.22);
 kick(final, 0.3);
 ["C5", "E5", "G5", "C6"].forEach((note, i) => pluck(final + 0.2 + i * bar / 8, hz(note), 0.16, (i - 1.5) / 3, 0.9));
@@ -102,12 +114,13 @@ await writeFile(raw, pcm);
 
 // Сведение: голос ровный и главный, музыка под речью приседает, общий уровень — под соцсети
 const ffmpeg = (...args) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: "inherit" });
-const voice = `[0:a]aresample=${RATE},loudnorm=I=-16:TP=-2:LRA=11,aresample=${RATE},aformat=channel_layouts=stereo,adelay=${LEAD * 1000}:all=1,apad=whole_dur=${total}`;
+const join = `[0:a]apad[a];[2:a]adelay=${Math.round((outro.at - LEAD) * 1000)}:all=1[b];[a][b]amix=inputs=2:normalize=0:duration=shortest`; // речь, за ней призыв
+const voice = `${join},aresample=${RATE},loudnorm=I=-16:TP=-2:LRA=11,aresample=${RATE},aformat=channel_layouts=stereo,adelay=${LEAD * 1000}:all=1,apad=whole_dur=${total}`;
 const music = "[1:a]highpass=f=45,volume=-13dB[m]"; // без loudnorm: он сглаживает финал и съедает конец файла
 const duck = "sidechaincompress=threshold=0.02:ratio=3:attack=40:release=450";
 if (!voiced) { // озвучки ещё нет — в черновике одна музыка
   ffmpeg("-i", raw, "-af", "highpass=f=45,volume=-10dB", "-ar", String(RATE), `${file}-mix.wav`);
-} else ffmpeg("-i", `${file}.mp3`, "-i", raw, "-filter_complex",
+} else ffmpeg("-i", `${file}.mp3`, "-i", raw, "-i", `${outro.file}.mp3`, "-filter_complex",
   `${voice},asplit[v][k];${music};[m][k]${duck}[d];[d]asplit[d1][d2];[v][d1]amix=inputs=2:normalize=0,volume=3dB,alimiter=limit=0.84:level=0[out]`,
   "-map", "[out]", "-ar", String(RATE), `${file}-mix.wav`, "-map", "[d2]", "-ar", String(RATE), `audio/${id}-music-ducked.wav`);
 console.log(`${file}-mix.wav: ${total.toFixed(2)} с, ${voiced ? "голос и музыка" : "только музыка, озвучки ещё нет"}`);

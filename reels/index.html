@@ -73,8 +73,9 @@
   .said { position: absolute; left: 80px; top: 800px; font-size: 48px; font-weight: 500; }
   .term { position: absolute; left: 80px; top: 870px; line-height: 1; font-weight: 600; letter-spacing: -.035em; white-space: nowrap; }
   .alt { position: absolute; left: 80px; font-size: 48px; font-weight: 500; }
-  .site { position: absolute; left: 80px; top: 1400px; font-size: 64px; font-weight: 700; letter-spacing: -.01em; }
-  .pitch { position: absolute; left: 80px; top: 1484px; font-size: 40px; }
+  .join { position: absolute; left: 80px; top: 1328px; height: 78px; padding: 0 34px; border-radius: 39px; background: #fff; color: #b93422; display: flex; align-items: center; font-size: 42px; font-weight: 600; }
+  .site { position: absolute; left: 80px; top: 1424px; font-size: 64px; font-weight: 700; letter-spacing: -.01em; }
+  .pitch { position: absolute; left: 80px; top: 1506px; font-size: 40px; }
 </style>
 </head>
 <body>
@@ -101,8 +102,9 @@
     </svg>
     <div class="said fin">Это называют</div>
     {{answer}}
+    <div class="join fin">Подписывайтесь</div>
     <div class="site fin">finnews.app</div>
-    <div class="pitch fin">Новости рынков понятным языком</div>
+    <div class="pitch fin">О финансах простым языком</div>
   </section>
 </div>
 
@@ -253,7 +255,7 @@
   const last = S[S.length - 1], end = DATA.speechEnd;
   tl.fromTo("#flood", { scale: 0 }, { scale: 1, duration: 0.6, ease: "power2.inOut" }, last - 0.2);
   draw("#mark", last + 0.2, 0.6);
-  [last + 0.25, DATA.answerAt, end - 0.1, end + 0.3, end + 0.4].forEach((t, i) => show(document.querySelectorAll(".fin")[i], t, 40));
+  [last + 0.25, DATA.answerAt, end - 0.1, ...DATA.outroAt].forEach((t, i) => show(document.querySelectorAll(".fin")[i], t, 40));
 
   window.__timelines = window.__timelines || {};
   window.__timelines.main = tl;

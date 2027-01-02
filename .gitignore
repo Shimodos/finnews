@@ -7,7 +7,8 @@ __pycache__/
 site/
 reels/node_modules/
 reels/.hyperframes/
-reels/audio/
+reels/audio/*
+!reels/audio/outro-artem.*
 reels/renders/
 reels/keep/
 reels/*.html
